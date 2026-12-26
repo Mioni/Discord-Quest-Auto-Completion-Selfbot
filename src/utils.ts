@@ -35,7 +35,7 @@ export class Utils extends null {
 		withOriginAndReferer = true,
 	) {
 		const myHeaders = new Headers();
-		myHeaders.append('accept-language', 'vi');
+		myHeaders.append('accept-language', 'en-US');
 		myHeaders.append('User-Agent', Constants.USER_AGENT);
 		if (withOriginAndReferer) {
 			myHeaders.append('origin', 'https://discord.com');
@@ -45,7 +45,7 @@ export class Utils extends null {
 		myHeaders.append('priority', 'u=1, i');
 		myHeaders.append(
 			'sec-ch-ua',
-			'"Not)A;Brand";v="8", "Chromium";v="138"',
+			'"Chromium";v="152", "Not?A_Brand";v="24"',
 		);
 		myHeaders.append('sec-ch-ua-mobile', '?0');
 		myHeaders.append('sec-ch-ua-platform', '"Windows"');
@@ -64,7 +64,7 @@ export class Utils extends null {
 	}
 	public static makeAndroidHeaders(withDiscordClientProperties = true) {
 		const myHeaders = new Headers();
-		myHeaders.append('accept-language', 'vi');
+		myHeaders.append('accept-language', 'en-US');
 		myHeaders.append('User-Agent', Constants.ANDROID_USER_AGENT);
 		if (withDiscordClientProperties) {
 			myHeaders.append(
