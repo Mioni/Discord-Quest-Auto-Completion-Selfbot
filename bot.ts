@@ -1,5 +1,6 @@
 import { GatewayDispatchEvents } from 'discord-api-types/v10';
 import { ClientQuest } from './src/client';
+import type { Quest } from './src/quest';
 
 function formatError(err: any): string {
 	if (err?.rawError) {
@@ -37,18 +38,30 @@ client.once(GatewayDispatchEvents.Ready, async ({ data }) => {
 		const questsValid = manager.filterQuestsValidToDo();
 		console.log(`Found ${questsValid.length} valid quests to do.`);
 
-		const results = await Promise.allSettled(
-			questsValid.map((quest) => manager.doingQuest(quest)),
-		);
-		results.forEach((result, index) => {
-			if (result.status === 'rejected') {
-				exitCode = 1;
+		const failures: { quest: Quest; error: unknown }[] = [];
+		let nextIndex = 0;
+		const concurrency = Math.min(8, questsValid.length);
+		const worker = async () => {
+			while (true) {
+				const index = nextIndex++;
+				if (index >= questsValid.length) return;
 				const quest = questsValid[index];
-				console.error(
-					`Quest "${quest.config.messages.quest_name}" failed: ${formatError(result.reason)}`,
-				);
+				try {
+					await manager.doingQuest(quest);
+				} catch (err) {
+					failures.push({ quest, error: err });
+				}
 			}
-		});
+		};
+		await Promise.all(
+			Array.from({ length: concurrency }, () => worker()),
+		);
+		for (const { quest, error } of failures) {
+			exitCode = 1;
+			console.error(
+				`Quest "${quest.config.messages.quest_name}" failed: ${formatError(error)}`,
+			);
+		}
 
 		// ! Redeem rewards for completed quests
 		// Todo: Cache quests
@@ -99,6 +112,8 @@ client.once(GatewayDispatchEvents.Ready, async ({ data }) => {
 		} catch {
 			/* ignore */
 		}
+		// Give stdout a moment to flush before forcing the process to end.
+		await new Promise((resolve) => setTimeout(resolve, 500));
 		process.exit(exitCode);
 	}
 });
