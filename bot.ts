@@ -74,7 +74,6 @@ client.once(GatewayDispatchEvents.Ready, async ({ data }) => {
 			console.log(`Logged in as @${data.user.username}`);
 		}
 		console.log('DIAG isBot:', Boolean((data.user as any).bot));
-		await runRestDiagnostics(process.env.TOKEN!);
 
 		await client.fetchQuests(false);
 		const manager = client.questManager!;
@@ -155,7 +154,11 @@ process.on('uncaughtException', (error) => {
 	console.error('Uncaught Exception:', formatError(error));
 });
 
-client.connect().catch((err) => {
-	console.error('Failed to connect:', formatError(err));
-	process.exit(1);
-});
+runRestDiagnostics(process.env.TOKEN!)
+	.catch((err) => console.error('REST DIAG failed:', err))
+	.finally(() => {
+		client.connect().catch((err) => {
+			console.error('Failed to connect:', formatError(err));
+			process.exit(1);
+		});
+	});
