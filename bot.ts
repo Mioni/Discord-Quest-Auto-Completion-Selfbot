@@ -1,5 +1,47 @@
 import { GatewayDispatchEvents } from 'discord-api-types/v10';
+import { fetch } from 'undici';
 import { ClientQuest } from './src/client';
+import { Constants } from './src/constants';
+import { Utils } from './src/utils';
+
+async function runRestDiagnostics(token: string) {
+	const results: Record<string, string> = {};
+	const probe = async (name: string, headers: any) => {
+		try {
+			const res = await fetch('https://discord.com/api/v10/users/@me', {
+				headers,
+			});
+			results[name] = String(res.status);
+		} catch (err: any) {
+			results[name] = `ERR ${err?.message ?? err}`;
+		}
+	};
+	const currentHeaders = () =>
+		Object.fromEntries(
+			Utils.makeHeaders({ Authorization: `Bot ${token}` } as any).entries() as any,
+		);
+	await probe('current', currentHeaders());
+	await probe('raw-no-super', {
+		Authorization: token,
+		'User-Agent': Constants.USER_AGENT,
+	});
+	await probe('browser-ua-no-super', {
+		Authorization: token,
+		'User-Agent':
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36',
+	});
+	await probe('bot-prefix', {
+		Authorization: `Bot ${token}`,
+		'User-Agent': Constants.USER_AGENT,
+	});
+	const originalBuild = Constants.Properties.client_build_number;
+	for (const build of [698700, 700817]) {
+		Constants.Properties.client_build_number = build;
+		await probe(`current-build-${build}`, currentHeaders());
+	}
+	Constants.Properties.client_build_number = originalBuild;
+	console.log('REST DIAG:', JSON.stringify(results));
+}
 
 function formatError(err: any): string {
 	if (err?.rawError) {
@@ -31,6 +73,8 @@ client.once(GatewayDispatchEvents.Ready, async ({ data }) => {
 		} else {
 			console.log(`Logged in as @${data.user.username}`);
 		}
+		console.log('DIAG isBot:', Boolean((data.user as any).bot));
+		await runRestDiagnostics(process.env.TOKEN!);
 
 		await client.fetchQuests(false);
 		const manager = client.questManager!;
