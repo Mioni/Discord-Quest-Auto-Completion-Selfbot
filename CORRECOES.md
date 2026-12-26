@@ -35,10 +35,13 @@ com correções para as mudanças que a Discord fez na API de Quests depois de j
    `/enroll` e `/claim-reward` agora mandam apenas `location`, `metadata_sealed` e
    `traffic_metadata_sealed` (como o cliente oficial e o Orion/Questify).
 
-6. **Identidade do cliente desatualizada**
+6. **Identidade do cliente atualizada**
    User-Agent e `x-super-properties` atualizados para o Discord estável atual
    (1.0.9275, Electron 44.13.2, build 700817, capabilities 1767421). O build number
    continua sendo buscado dinamicamente em `discord.com/app`.
+   Testado no GitHub Actions em 26/12/2026: com a identidade antiga (1.0.9236)
+   o gateway recusa o login com `Authentication failed`; a identidade nova é
+   necessária para o gateway aceitar o identify.
 
 7. **Logs e travamentos**
    - `quest_access_suspended_until` e `quest_enrollment_blocked_until` agora são
@@ -70,6 +73,21 @@ npm run start
 
 Coloque seu token em `.env` (`TOKEN=...`). O `node_modules` já foi instalado aqui com
 Node 24.24.0, então em uma máquina com Node 24 basta `npm run start`.
+
+## Status do TOKEN (26/12/2026)
+
+Nos testes feitos pelo GitHub Actions (runs #108 a #112):
+
+- Run #109, com a identidade nova: o gateway aceitou o login (`Logged in!`), mas
+  `GET /quests/@me` respondeu `401: Unauthorized` e o job falhou.
+- Run #112, sonda direta em `/users/@me` (sem expor o token): **todas** as variações
+  retornaram `401`, inclusive token puro, com `Bot `, com/sem `x-super-properties`
+  e com build 698700/700817.
+- Runs #110/#111: o gateway também passou a responder `Authentication failed`.
+
+Conclusão: o `TOKEN` salvo no secret do repositório está inválido/revogado (ou não é
+um token de usuário utilizável). É preciso atualizar o secret `TOKEN` em
+Settings → Secrets and variables → Actions com um token novo de usuário.
 
 ## Aviso importante
 
