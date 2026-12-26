@@ -53,7 +53,31 @@ export class Quest {
 		return Boolean(this.userStatus?.claimed_at);
 	}
 
-    updateUserStatus(userStatus: QuestShape["user_status"]) {
-        this.data.user_status = userStatus;
+    updateUserStatus(userStatus: QuestShape["user_status"] | null | undefined) {
+        if (userStatus && typeof userStatus === 'object') {
+            this.data.user_status = userStatus;
+        }
+    }
+
+    /**
+     * Returns the task configuration, preferring the current v2 shape.
+     */
+    getTaskConfig() {
+        const cfg = this.data.config as any;
+        const v2 = cfg?.task_config_v2 ?? cfg?.taskConfigV2;
+        if (v2?.tasks && Object.keys(v2.tasks).length > 0) return v2;
+        const legacy = cfg?.task_config ?? cfg?.taskConfig;
+        if (legacy?.tasks && Object.keys(legacy.tasks).length > 0) return legacy;
+        return v2 ?? legacy ?? null;
+    }
+
+    getProgress(taskName: string): number {
+        const raw = this.userStatus?.progress?.[taskName]?.value;
+        const value = typeof raw === 'number' ? raw : Number(raw);
+        return Number.isFinite(value) ? value : 0;
+    }
+
+    isTaskComplete(taskName: string, target: number): boolean {
+        return this.isCompleted() || this.getProgress(taskName) >= target;
     }
 }

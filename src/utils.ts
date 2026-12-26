@@ -35,7 +35,7 @@ export class Utils extends null {
 		withOriginAndReferer = true,
 	) {
 		const myHeaders = new Headers();
-		myHeaders.append('accept-language', 'vi');
+		myHeaders.append('accept-language', 'en-US');
 		myHeaders.append('User-Agent', Constants.USER_AGENT);
 		if (withOriginAndReferer) {
 			myHeaders.append('origin', 'https://discord.com');
@@ -45,7 +45,7 @@ export class Utils extends null {
 		myHeaders.append('priority', 'u=1, i');
 		myHeaders.append(
 			'sec-ch-ua',
-			'"Not)A;Brand";v="8", "Chromium";v="138"',
+			'"Chromium";v="152", "Not?A_Brand";v="24"',
 		);
 		myHeaders.append('sec-ch-ua-mobile', '?0');
 		myHeaders.append('sec-ch-ua-platform', '"Windows"');
@@ -64,7 +64,7 @@ export class Utils extends null {
 	}
 	public static makeAndroidHeaders(withDiscordClientProperties = true) {
 		const myHeaders = new Headers();
-		myHeaders.append('accept-language', 'vi');
+		myHeaders.append('accept-language', 'en-US');
 		myHeaders.append('User-Agent', Constants.ANDROID_USER_AGENT);
 		if (withDiscordClientProperties) {
 			myHeaders.append(
@@ -162,13 +162,29 @@ export class Utils extends null {
 				headers,
 			},
 		)
-			.then(
-				(res) =>
-					res.json() as any as {
-						token: string;
-					},
-			)
-			.then((data) => data.token)
+			.then(async (res) => {
+				const text = await res.text();
+				let data: any = null;
+				try {
+					data = JSON.parse(text);
+				} catch {
+					/* keep raw text for the error below */
+				}
+				if (!res.ok) {
+					throw new Error(
+						`discordsays authorize HTTP ${res.status}: ${
+							data?.message ?? data?.error ?? text.slice(0, 180)
+						}`,
+					);
+				}
+				return data as { token?: string };
+			})
+			.then((data) => {
+				if (!data?.token) {
+					throw new Error('discordsays authorize returned no token');
+				}
+				return data.token;
+			})
 			.catch((e) => {
 				console.error('Error authorizing with Discord Says:', e);
 				error = e instanceof Error ? e.message : String(e);
@@ -193,17 +209,28 @@ export class Utils extends null {
 		for (const [key, value] of Object.entries(discordSaysHeaders)) {
 			headers.append(key, value);
 		}
+		// Since late 2026 Discord Says rejects the progress body without `quest_id`
+		// ("quest_id missing in request body"), even though the header is also sent.
 		const success = await fetch(
 			`https://${applicationId}.discordsays.com/.proxy/acf/quest/progress`,
 			{
 				headers,
-				body: JSON.stringify({ progress: questTarget }),
+				body: JSON.stringify({ progress: questTarget, quest_id: questId }),
 				method: 'POST',
 			},
 		)
-			.then((res) => res.ok)
+			.then(async (res) => {
+				if (!res.ok) {
+					const text = await res.text().catch(() => '');
+					throw new Error(
+						`discordsays progress HTTP ${res.status}: ${text.slice(0, 180)}`,
+					);
+				}
+				return true;
+			})
 			.catch((e) => {
 				error = e instanceof Error ? e.message : String(e);
+				console.error('Error progressing Discord Says quest:', error);
 				return false;
 			});
 		return { success, error };

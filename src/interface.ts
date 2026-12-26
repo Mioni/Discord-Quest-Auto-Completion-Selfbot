@@ -6,11 +6,15 @@ export interface AllQuestsResponse {
 	/**
 	 * The quests that the user cannot participate in
 	 */
-	excluded_quests: Partial<Quest>[];
+	excluded_quests?: Partial<Quest>[];
 	/**
 	 * When the user can enroll in quests again
 	 */
-	quest_enrollment_blocked_until: string | null;
+	quest_enrollment_blocked_until?: string | null;
+	/**
+	 * When the user's access to quests is suspended (Discord enforcement)
+	 */
+	quest_access_suspended_until?: string | null;
 }
 
 export type Snowflake = string;
@@ -83,10 +87,6 @@ export interface QuestConfig {
 	 */
 	messages: QuestMessages;
 	/**
-	 * The task configuration for the quest
-	 */
-	// task_config: QuestTaskConfig;
-	/**
 	 * Specifies rewards for the quest (e.g. collectibles)
 	 */
 	rewards_config: QuestRewardsConfig;
@@ -98,48 +98,34 @@ export interface QuestConfig {
 	 * The configuration for the quest co-sponsor
 	 */
 	cosponsor_metadata?: QuestCosponsorMetadata;
-	// ?
-	task_config_v2: {
-		tasks: /*{
-			WATCH_VIDEO?: {
-				type: QuestTaskConfigType.WATCH_VIDEO;
-				target: number;
-			};
-			WATCH_VIDEO_ON_MOBILE?: {
-				type: QuestTaskConfigType.WATCH_VIDEO_ON_MOBILE;
-				target: number;
-			};
-			PLAY_ON_DESKTOP?: {
-				type: QuestTaskConfigType.PLAY_ON_DESKTOP;
-				target: number;
-			};
-			PLAY_ON_XBOX?: {
-				type: QuestTaskConfigType.PLAY_ON_XBOX;
-				target: number;
-			};
-			PLAY_ON_PLAYSTATION?: {
-				type: QuestTaskConfigType.PLAY_ON_PLAYSTATION;
-				target: number;
-			};
-			PLAY_ACTIVITY?: {
-				type: QuestTaskConfigType.PLAY_ACTIVITY;
-				target: number;
-			};
-			ACHIEVEMENT_IN_ACTIVITY?: {
-				type: QuestTaskConfigType.ACHIEVEMENT_IN_ACTIVITY;
-				target: number;
-				event_name: 'progress';
-				applications: {
-					id: string;
-				}[];
-			};
-		};
-		*/
+	/**
+	 * The task configuration for the quest (legacy shape, may still be present)
+	 */
+	task_config?: QuestTaskConfigV2;
+	/**
+	 * The current task configuration for the quest
+	 */
+	task_config_v2: QuestTaskConfigV2;
+}
+
+export interface QuestTaskConfigV2 {
+	join_operator?: 'and' | 'or' | string;
+	tasks: Partial<
 		Record<
-			QuestTaskConfigType,
-			{ type: QuestTaskConfigType; target: number }
-		>;
-	};
+			QuestTaskConfigType | string,
+			{
+				type?: QuestTaskConfigType | string;
+				target: number;
+				/**
+				 * Where Discord keeps the target application id since July 2026.
+				 * The old `config.application.id` path is kept only as a fallback.
+				 */
+				applications?: { id: string }[];
+				event_name?: string;
+				external_ids?: string[];
+			}
+		>
+	>;
 }
 
 export interface QuestUserStatus {
@@ -182,7 +168,7 @@ export interface QuestUserStatus {
 	/**
 	 * The user's progress for each task in the quest, keyed by their event name
 	 */
-	progress: Record<string, QuestTaskProgress>;
+	progress?: Record<string, QuestTaskProgress>;
 }
 
 export interface QuestTaskProgress {
@@ -221,9 +207,9 @@ export interface QuestTaskHeartbeat {
 
 export interface QuestApplication {
 	/**
-	 * The ID of the application
+	 * The ID of the application (optional: since July 2026 it can live per task instead)
 	 */
-	id: Snowflake;
+	id?: Snowflake;
 	/**
 	 * The name of the application
 	 */
@@ -231,7 +217,7 @@ export interface QuestApplication {
 	/**
 	 * The link to the game's page
 	 */
-	link: string;
+	link?: string;
 }
 
 /**

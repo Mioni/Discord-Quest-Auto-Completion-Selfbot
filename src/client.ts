@@ -29,7 +29,7 @@ WebSocketShard.prototype.send = async function (payload: GatewaySendPayload) {
 				is_fast_connect: false,
 				gateway_connect_reasons: 'AppSkeleton',
 			},
-			capabilities: 0,
+			capabilities: Constants.CAPABILITIES,
 			presence: payload.d.presence,
 			compress: payload.d.compress,
 			client_state: {
@@ -42,6 +42,7 @@ WebSocketShard.prototype.send = async function (payload: GatewaySendPayload) {
 
 export class ClientQuest extends Client {
 	public questManager: QuestManager | null = null;
+	public currentUserId: string | null = null;
 	public websocketManager: WebSocketManager;
 	public webhook = new WebhooksAPI(new REST());
 	#webhookId: string | null = null;
@@ -88,10 +89,16 @@ export class ClientQuest extends Client {
 		return Promise.allSettled([
 			Utils.updateLatestBuildVersion(),
 			this.setupWebhook(),
-		]).then(() => this.websocketManager.connect()).catch((e) => {
-			console.error('Error during client connection:', e.message);
-			return this.sendWebhookMessage('Error during client connection: ' + e.message);
-		});
+		]).then(() =>
+			this.websocketManager.connect().catch((e: any) => {
+				console.error('Error during client connection:', e?.message ?? e);
+				return this.sendWebhookMessage(
+					'Error during client connection: ' + (e?.message ?? e),
+				).then(() => {
+					throw e;
+				});
+			}),
+		);
 	}
 	destroy() {
 		return this.websocketManager.destroy();
@@ -120,14 +127,16 @@ export class ClientQuest extends Client {
 				return manager;
 			});
 	}
-	sendWebhookMessage(content: string) {
+	sendWebhookMessage(content: string): Promise<void> {
 		if (this.#webhookId && this.#webhookToken) {
-			this.webhook
+			return this.webhook
 				.execute(this.#webhookId, this.#webhookToken, {
 					content,
 				})
-				.catch(() => {});
+				.then(() => undefined)
+				.catch(() => undefined);
 		}
+		return Promise.resolve();
 	}
 	emitQuestCompleted(questId: string) {
 		return this.sendWebhookMessage(
