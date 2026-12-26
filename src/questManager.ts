@@ -225,30 +225,48 @@ export class QuestManager implements Iterable<Quest> {
 		return null;
 	}
 
+	private enrollTail: Promise<unknown> = Promise.resolve();
+	private lastEnrollAt = 0;
+
 	/**
 	 * Enroll in a quest.
 	 * @param quest quest to enroll in
 	 * @param isAndroid boolean
-	 * @warning This API is heavily rate-limited (45 minutes). Use with caution.
+	 * @warning This API is heavily rate-limited. Requests are serialized and
+	 * spaced out: firing 20+ enroll calls in parallel makes Discord start
+	 * rejecting them with 401/429.
 	 */
 	acceptQuest(quest: Quest, isAndroid = false): Promise<Quest | undefined> {
-		return this.client.rest
-			.post(`/quests/${quest.id}/enroll`, {
-				body: {
-					location: isAndroid ? 12 : 11, // QUEST_HOME_MOBILE : QUEST_HOME_DESKTOP
-					metadata_sealed: null,
-					traffic_metadata_sealed:
-						quest.raw.traffic_metadata_sealed ?? null,
-				},
-				headers: {
-					AndroidRequest: isAndroid ? 'true' : 'false',
-				},
-			})
-			.then((r) => {
+		const run = this.enrollTail.then(async () => {
+			const wait = Math.max(0, 2500 - (Date.now() - this.lastEnrollAt));
+			if (wait > 0) await this.timeout(wait);
+			try {
+				const r = await this.client.rest.post(
+					`/quests/${quest.id}/enroll`,
+					{
+						body: {
+							location: isAndroid ? 12 : 11, // QUEST_HOME_MOBILE : QUEST_HOME_DESKTOP
+							metadata_sealed: null,
+							traffic_metadata_sealed:
+								quest.raw.traffic_metadata_sealed ?? null,
+						},
+						headers: {
+							AndroidRequest: isAndroid ? 'true' : 'false',
+						},
+					},
+				);
 				const q = this.get(quest.id);
 				q?.updateUserStatus(this.extractStatus(r));
 				return q;
-			});
+			} finally {
+				this.lastEnrollAt = Date.now();
+			}
+		});
+		this.enrollTail = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		return run;
 	}
 
 	private async timeout(ms: number) {
